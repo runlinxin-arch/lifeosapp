@@ -6,15 +6,15 @@
 
 [![CI](https://github.com/runlinxin-arch/lifeosapp/actions/workflows/ci.yml/badge.svg)](https://github.com/runlinxin-arch/lifeosapp/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-0.1.1-blue.svg)](https://github.com/runlinxin-arch/lifeosapp/releases/latest)
+[![Version](https://img.shields.io/badge/version-0.2.0-blue.svg)](https://github.com/runlinxin-arch/lifeosapp/releases/latest)
 
 **下载安装包**（均来自 [最新 Release](https://github.com/runlinxin-arch/lifeosapp/releases/latest)）：
 
 | 平台 | 安装包 | 说明 |
 | --- | --- | --- |
-| Windows 10/11（x64） | `LifeOS.Setup.0.1.1.exe` | NSIS 安装向导，可改安装目录 |
-| macOS Apple Silicon（M 系列） | `LifeOS-0.1.1-mac-arm64.dmg` | 拖进「应用程序」 |
-| macOS Intel（x64） | `LifeOS-0.1.1-mac-x64.dmg` | 拖进「应用程序」 |
+| Windows 10/11（x64） | `LifeOS.Setup.0.2.0.exe` | NSIS 安装向导，可改安装目录 |
+| macOS Apple Silicon（M 系列） | `LifeOS-0.2.0-mac-arm64.dmg` | 拖进「应用程序」 |
+| macOS Intel（x64） | `LifeOS-0.2.0-mac-x64.dmg` | 拖进「应用程序」 |
 
 ### 下载与安装
 
