@@ -100,3 +100,9 @@ M1 ──┬──► M2 ──┐
 - 网站风格模仿（主进程抓取 + 取色 + 主题预览应用 + 手动兜底）
 - 数据导出（db + images 打包）/ 导入恢复（先备份后恢复）
 - 整体验收 + electron-builder 安装包
+
+**M6：**
+- 迁移 v10：日类型列 / 身体数据三列 / fitness_cycles + fitness_cycle_checks
+- `shared/cycleRules.ts` 纯函数：48h 膝负荷窗口、四档热量、周缺口、滚动均重、熔断
+- 周期数据层 + IPC + store；PlanEditor 类型下拉与破线红标；TodayWorkout 预填类型
+- 饮食目标对照、周期条、身体曲线多指标、周统计三项、`scripts/acceptance/m6-1-e2e.mjs`

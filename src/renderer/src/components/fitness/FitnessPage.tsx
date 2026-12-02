@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react'
 import { useFitnessStore } from '../../stores/fitnessStore'
+import { useDietStore } from '../../stores/dietStore'
 import { PlanEditor } from './PlanEditor'
 import { TodayWorkout } from './TodayWorkout'
 import { BodyTrend } from './BodyTrend'
 import { WeeklyStats } from './WeeklyStats'
 import { WorkoutHistory } from './WorkoutHistory'
+import { CycleBar } from './CycleBar'
 
 export function FitnessPage(): JSX.Element {
-  const { plans, logs, selectedPlanId, error, clearError, load, selectPlan, createPlan } = useFitnessStore()
+  const { plans, logs, metrics, selectedPlanId, error, clearError, load, selectPlan, createPlan } = useFitnessStore()
   const [newName, setNewName] = useState('')
+  const meals = useDietStore((s) => s.meals)
+  const loadDiet = useDietStore((s) => s.load)
 
   useEffect(() => { void load() }, [load])
+  // 蛋白达标天数要看饮食侧记录，所以这里也拉一次（近 7 天足够）
+  useEffect(() => { void loadDiet() }, [loadDiet])
 
   const plan = plans.find((p) => p.id === selectedPlanId) ?? null
 
@@ -23,7 +29,7 @@ export function FitnessPage(): JSX.Element {
   return (
     <div className="h-full flex flex-col">
       <div className="flex items-center gap-2 px-4 pt-4 pb-2 shrink-0 flex-wrap">
-        <h2 className="text-base font-bold">健身</h2>
+        <h2 className="text-base font-bold">个人训练助手</h2>
 
         {plans.length > 0 && (
           <select
@@ -69,6 +75,7 @@ export function FitnessPage(): JSX.Element {
 
         {plan && (
           <>
+            <CycleBar plan={plan} logs={logs} metrics={metrics} />
             <PlanEditor plan={plan} />
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-3">
@@ -77,7 +84,7 @@ export function FitnessPage(): JSX.Element {
               </div>
               <div className="flex flex-col gap-3">
                 <BodyTrend />
-                <WeeklyStats logs={logs} />
+                <WeeklyStats logs={logs} plan={plan} meals={meals} metrics={metrics} />
               </div>
             </div>
           </>

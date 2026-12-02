@@ -18,7 +18,7 @@ const GROUPS: { label: string; items: { key: PageKey; icon: string; label: strin
   {
     label: '生活',
     items: [
-      { key: 'fitness', icon: '🏋️', label: '健身' },
+      { key: 'fitness', icon: '🏋️', label: '个人训练助手' },
       { key: 'diet', icon: '🍚', label: '饮食' }
     ]
   },

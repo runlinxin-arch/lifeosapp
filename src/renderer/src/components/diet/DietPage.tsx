@@ -3,6 +3,9 @@ import { MEAL_TYPES } from '@shared/dietContent'
 import { mealByType, planText } from '@shared/dietStats'
 import { addDays, formatCn, weekdayCn } from '@shared/dates'
 import { useDietStore } from '../../stores/dietStore'
+import { useFitnessStore } from '../../stores/fitnessStore'
+import { useDayType } from '../../hooks/useDayType'
+import { DAY_TYPE_LABELS } from '@shared/fitnessContent'
 import { MealCard } from './MealCard'
 import { NutritionPanel } from './NutritionPanel'
 import { MealPlanStrip } from './MealPlanStrip'
@@ -11,11 +14,15 @@ import { useModuleColors } from '../../hooks/useModuleColors'
 
 export function DietPage(): JSX.Element {
   const { meals, plans, date, today, error, clearError, load, setDate } = useDietStore()
+  const loadFitness = useFitnessStore((s) => s.load)
   const mc = useModuleColors()
 
   useEffect(() => { void load() }, [load])
+  // 目标由日类型派生，所以饮食页也要有训练侧数据（计划兜底 + 实际打卡）
+  useEffect(() => { void loadFitness() }, [loadFitness])
 
   const isToday = date === today
+  const dayTypeInfo = useDayType(date)
 
   return (
     <div className="h-full flex flex-col">
@@ -46,8 +53,20 @@ export function DietPage(): JSX.Element {
           )}
         </div>
 
+        <span
+          data-diet-day-type={dayTypeInfo.type ?? 'unknown'}
+          className="text-[10px] px-2 py-0.5 rounded"
+          style={dayTypeInfo.type
+            ? { background: 'rgba(231,76,60,0.15)', color: mc.fitness }
+            : { background: 'rgba(243,156,18,0.15)', color: '#f39c12' }}
+        >
+          {dayTypeInfo.type ? `今日类型：${DAY_TYPE_LABELS[dayTypeInfo.type]}` : '今日类型未标注'}
+        </span>
+
         <span className="text-[10px] text-[var(--muted)] ml-auto">
-          {isToday ? '今天' : '为这一天编排与记录'}
+          {dayTypeInfo.type
+            ? (isToday ? '今天' : '为这一天编排与记录')
+            : '先标注今天练什么，才有热量目标'}
         </span>
       </div>
 
@@ -74,7 +93,7 @@ export function DietPage(): JSX.Element {
             ))}
           </div>
           <div className="flex flex-col gap-3">
-            <NutritionPanel date={date} meals={meals} />
+            <NutritionPanel date={date} meals={meals} dayType={dayTypeInfo.type} source={dayTypeInfo.source} />
             <MealPlanEditor key={date} date={date} plans={plans} />
           </div>
         </div>

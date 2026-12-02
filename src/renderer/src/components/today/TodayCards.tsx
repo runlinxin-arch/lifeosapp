@@ -12,6 +12,8 @@ import { formatDuration } from '@shared/duration'
 import { activeProjects, pickTodayLearnItems } from '@shared/todayCards'
 import { projectWeekMinutes } from '@shared/devStats'
 import { planForDate, workoutCount } from '@shared/fitnessStats'
+import { DAY_TYPE_LABELS } from '@shared/fitnessContent'
+import { calorieTarget, dayTypeForDate } from '@shared/cycleRules'
 import { MEAL_LABELS, MEAL_TYPES } from '@shared/dietContent'
 import { dayNutrition, mealByType, recordedCount } from '@shared/dietStats'
 import { useFitnessStore } from '../../stores/fitnessStore'
@@ -97,7 +99,11 @@ export function TodayCards({ onNavigate }: { onNavigate?: (page: PageKey) => voi
   const activePlan = fitPlans.find((p) => p.id === fitSelected) ?? fitPlans[0] ?? null
   const todayPlanned = activePlan ? planForDate(activePlan.schedule, today) : null
   const weekWorkouts = workoutCount(fitLogs, days[0], days[6])
-  const loggedToday = fitLogs.some((l) => l.date === today)
+  const todayLog = fitLogs.find((l) => l.date === today)
+  const loggedToday = todayLog !== undefined
+  // 训练卡片受 day_type 驱动：实际打卡优先，没打卡才用计划兜底，都没有 = 未标注
+  const todayType = todayLog?.day_type ?? (activePlan ? dayTypeForDate(activePlan.day_types, today) : null)
+  const todayTarget = todayType ? calorieTarget(todayType) : null
 
   // ---- 饮食卡片（M4-4）----
   const mealsRecorded = recordedCount(meals, today)
@@ -193,23 +199,41 @@ export function TodayCards({ onNavigate }: { onNavigate?: (page: PageKey) => voi
       <ModuleCard
         cardKey="fitness"
         icon="🏋️"
-        title="健身"
+        title="个人训练助手"
         accent={mc.fitness}
-        accentLabel="健身"
+        accentLabel="训练"
         onOpen={onNavigate ? () => onNavigate('fitness') : undefined}
       >
         <div className="flex items-center gap-3 text-xs mb-2">
-          <span className="text-[var(--muted)]">今天该练</span>
-          <span className="font-bold" style={{ color: mc.fitness }} data-fitness-planned={todayPlanned ?? ''}>
-            {todayPlanned ?? '未安排'}
+          <span className="text-[var(--muted)]">今天</span>
+          <span
+            className="font-bold"
+            style={{ color: todayType ? mc.fitness : '#f39c12' }}
+            data-fitness-day-type={todayType ?? 'unknown'}
+          >
+            {todayType ? DAY_TYPE_LABELS[todayType] : '未标注类型'}
+          </span>
+          <span className="text-[10px] text-[var(--muted)]">
+            {todayType ? `膝负荷窗口已纳入` : '先标注今天练什么'}
           </span>
           <span className="text-[var(--muted)] ml-auto" data-fitness-week-count={weekWorkouts}>
             本周 {weekWorkouts} 次
           </span>
         </div>
 
+        {todayPlanned && (
+          <div className="text-[11px] mb-0.5" data-fitness-planned={todayPlanned}>
+            {todayPlanned}
+          </div>
+        )}
+        {todayTarget && (
+          <div className="text-[10px] text-[var(--muted)]" data-fitness-target={todayTarget.kcal}>
+            今日目标 {todayTarget.kcal} kcal · 蛋白 {todayTarget.protein}g · 脂肪 {todayTarget.fat}g · 碳水 {todayTarget.carbs}g
+          </div>
+        )}
+
         {!activePlan && (
-          <div className="text-xs text-[var(--muted)]">还没有训练计划，去「健身」建一个并编排一周安排</div>
+          <div className="text-xs text-[var(--muted)]">还没有训练计划，去「个人训练助手」建一个并编排一周安排</div>
         )}
         {activePlan && (
           <div className="text-[11px] text-[var(--muted)]">
