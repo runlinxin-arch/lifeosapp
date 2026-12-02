@@ -133,6 +133,16 @@ const api = {
     upsertMetric: (input: unknown): Promise<unknown> => ipcRenderer.invoke('fit:upsertMetric', input),
     removeMetric: (id: number): Promise<unknown> => ipcRenderer.invoke('fit:deleteMetric', id)
   },
+  cycle: {
+    list: (): Promise<unknown> => ipcRenderer.invoke('cycle:list'),
+    active: (today: string): Promise<unknown> => ipcRenderer.invoke('cycle:active', today),
+    create: (input: unknown): Promise<unknown> => ipcRenderer.invoke('cycle:create', input),
+    update: (id: number, patch: unknown): Promise<unknown> => ipcRenderer.invoke('cycle:update', id, patch),
+    remove: (id: number): Promise<unknown> => ipcRenderer.invoke('cycle:remove', id),
+    listChecks: (cycleId: number): Promise<unknown> => ipcRenderer.invoke('cycle:listChecks', cycleId),
+    saveCheck: (cycleId: number, input: unknown): Promise<unknown> => ipcRenderer.invoke('cycle:saveCheck', cycleId, input),
+    removeCheck: (id: number): Promise<unknown> => ipcRenderer.invoke('cycle:removeCheck', id)
+  },
   diet: {
     listMeals: (from?: string, to?: string): Promise<unknown> => ipcRenderer.invoke('diet:listMeals', from, to),
     upsertMeal: (input: unknown): Promise<unknown> => ipcRenderer.invoke('diet:upsertMeal', input),

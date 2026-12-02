@@ -10,6 +10,7 @@ import * as learn from './db/learn'
 import * as dev from './db/dev'
 import * as insp from './db/inspiration'
 import * as fit from './db/fitness'
+import * as cycle from './db/cycle'
 import * as diet from './db/diet'
 import { capture } from './capture'
 import { readClipboardImage } from './clipboardImage'
@@ -199,6 +200,18 @@ export function registerIpc(db: DatabaseSync, dataDir: string): void {
   ipcMain.handle('fit:listMetrics', (_e, from?: string, to?: string) => fit.listMetrics(db, from, to))
   ipcMain.handle('fit:upsertMetric', (_e, input: fit.BodyMetricInput) => fit.upsertMetric(db, input))
   ipcMain.handle('fit:deleteMetric', (_e, id: number) => fit.deleteMetric(db, id))
+
+  // ---------- M6 周期 ----------
+  ipcMain.handle('cycle:list', () => cycle.listCycles(db))
+  ipcMain.handle('cycle:active', (_e, today: string) => cycle.activeCycle(db, today))
+  ipcMain.handle('cycle:create', (_e, input: cycle.FitnessCycleInput) => cycle.createCycle(db, input))
+  ipcMain.handle('cycle:update', (_e, id: number, patch: cycle.FitnessCyclePatch) =>
+    cycle.updateCycle(db, id, patch))
+  ipcMain.handle('cycle:remove', (_e, id: number) => cycle.deleteCycle(db, id))
+  ipcMain.handle('cycle:listChecks', (_e, cycleId: number) => cycle.listChecks(db, cycleId))
+  ipcMain.handle('cycle:saveCheck', (_e, cycleId: number, input: cycle.CycleCheckInput) =>
+    cycle.upsertCheck(db, cycleId, input))
+  ipcMain.handle('cycle:removeCheck', (_e, id: number) => cycle.deleteCheck(db, id))
 
   // ---------- M4-2 饮食 ----------
   ipcMain.handle('diet:listMeals', (_e, from?: string, to?: string) => diet.listMeals(db, from, to))

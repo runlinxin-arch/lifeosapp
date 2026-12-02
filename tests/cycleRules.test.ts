@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest'
 import {
-  KNEE_LOAD, KNEE_LOAD_LIMIT, kneeLoad48h, allowedDayTypes, weekTypes,
+  KNEE_LOAD, KNEE_LOAD_LIMIT, kneeLoad48h, allowedDayTypes, weekTypes, weekKneeWindows,
   DEFAULT_WEEK_TEMPLATE,
   calorieTarget, dailyDeficit, weeklyDeficit, intakeGap,
   MAINTENANCE_KCAL, PROTEIN_FLOOR_G, FAT_FLOOR_G, KCAL_PER_KG,
   rollingMean, circuitBreaker, BREAKER_DEFICIT_KCAL, BREAKER_DELAY_WEEKS,
-  cycleProgress, delayEndDate, isoWeekday, CHECKPOINT_WEEKS,
+  cycleProgress, delayEndDate, isoWeekdayKey, dayTypeForDate, CHECKPOINT_WEEKS,
   loadVerdictLabel
 } from '../src/shared/cycleRules'
 import { DAY_TYPE_ORDER, DAY_TYPE_LABELS } from '../src/shared/fitnessContent'
@@ -345,10 +345,42 @@ describe('cycleProgress', () => {
   })
 })
 
-describe('isoWeekday', () => {
+describe('weekKneeWindows', () => {
+  it('默认模板六个窗口与 kneeLoad48h 一致，全部 ok', () => {
+    const windows = weekKneeWindows(DEFAULT_WEEK_TEMPLATE)
+    expect(windows).toHaveLength(6)
+    expect(windows.map((w) => w.total)).toEqual([80, 110, 90, 60, 130, 100])
+    expect(windows.every((w) => w.verdict === 'ok')).toBe(true)
+    expect(windows[4].days).toEqual(['5', '6'])
+  })
+
+  it('任一天未标注 → 与之相邻的两个窗口 unknown，不报 ok', () => {
+    const week = { ...DEFAULT_WEEK_TEMPLATE }
+    delete (week as Record<string, unknown>)['5']
+    const windows = weekKneeWindows(week)
+    expect(windows[3].verdict).toBe('unknown')
+    expect(windows[4].verdict).toBe('unknown')
+    expect(windows[0].verdict).toBe('ok')
+  })
+
+  it('五+六超配额时只有那一个窗口 over', () => {
+    const windows = weekKneeWindows({ ...DEFAULT_WEEK_TEMPLATE, '5': 'tech' })
+    expect(windows.filter((w) => w.verdict === 'over').map((w) => w.days)).toEqual([['5', '6']])
+  })
+})
+
+describe('dayTypeForDate', () => {
+  it('按 ISO 星期取类型，没标注返回 null', () => {
+    expect(dayTypeForDate(DEFAULT_WEEK_TEMPLATE, '2026-11-16')).toBe('upper')
+    expect(dayTypeForDate(DEFAULT_WEEK_TEMPLATE, '2026-11-21')).toBe('full_court')
+    expect(dayTypeForDate({}, '2026-11-16')).toBeNull()
+  })
+})
+
+describe('isoWeekdayKey', () => {
   it('周一是 1，周日是 7', () => {
-    expect(isoWeekday('2026-11-16')).toBe('1')
-    expect(isoWeekday('2026-11-22')).toBe('7')
-    expect(isoWeekday('2026-11-21')).toBe('6')
+    expect(isoWeekdayKey('2026-11-16')).toBe('1')
+    expect(isoWeekdayKey('2026-11-22')).toBe('7')
+    expect(isoWeekdayKey('2026-11-21')).toBe('6')
   })
 })

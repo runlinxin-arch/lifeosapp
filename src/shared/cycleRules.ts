@@ -100,6 +100,30 @@ export function weekTypes(week: Record<string, DayType>): (DayType | null)[] {
   return ['1', '2', '3', '4', '5', '6', '7'].map((k) => week[k] ?? null)
 }
 
+export interface WeekWindow {
+  /** 相邻两天的星期键，如 ['5','6'] */
+  days: [string, string]
+  total: number
+  unknownDays: number
+  verdict: LoadWindow['verdict']
+}
+
+/** 一周七格的六个 48h 窗口（PlanEditor 用它实时标红，无需构造真实日期） */
+export function weekKneeWindows(week: Record<string, DayType | undefined>): WeekWindow[] {
+  const pairs: [string, string][] = [
+    ['1', '2'], ['2', '3'], ['3', '4'], ['4', '5'], ['5', '6'], ['6', '7']
+  ]
+  return pairs.map(([a, b]) => {
+    const ta = week[a] ?? null
+    const tb = week[b] ?? null
+    const unknownDays = (ta === null ? 1 : 0) + (tb === null ? 1 : 0)
+    const total = (ta === null ? 0 : KNEE_LOAD[ta]) + (tb === null ? 0 : KNEE_LOAD[tb])
+    const verdict: LoadWindow['verdict'] =
+      unknownDays > 0 ? 'unknown' : total > KNEE_LOAD_LIMIT ? 'over' : 'ok'
+    return { days: [a, b], total, unknownDays, verdict }
+  })
+}
+
 // ---------- 热量档位 ----------
 
 /** 蛋白 130 g（520 kcal）与脂肪 52 g（468 kcal）是每日下限，固定不变；碳水为余量 */
@@ -334,10 +358,15 @@ export function delayEndDate(endDate: string, weeks = BREAKER_DELAY_WEEKS): stri
 // ---------- 星期 ----------
 
 /** 'YYYY-MM-DD' → ISO 星期 '1'（周一）–'7'（周日），与 workout_plans.day_types 键同口径 */
-export function isoWeekday(dateStr: string): string {
+export function isoWeekdayKey(dateStr: string): string {
   const d = new Date(`${dateStr}T00:00:00`)
   const wd = d.getDay() // 0 = 周日
   return String(wd === 0 ? 7 : wd)
+}
+
+/** 某天计划里标注的日类型；没标注返回 null（未标注 ≠ 休息） */
+export function dayTypeForDate(dayTypes: Record<string, DayType>, dateStr: string): DayType | null {
+  return dayTypes[isoWeekdayKey(dateStr)] ?? null
 }
 
 // ---------- 展示用 ----------

@@ -1,5 +1,6 @@
 import type {
   BoardInput, BoardPatch, BodyMetric, BodyMetricInput, Bug, BugInput, BugPatch, CaptureInput,
+  CycleCheckInput, FitnessCycle, FitnessCycleCheck, FitnessCycleInput, FitnessCyclePatch,
   DevColumn, DevSession, DevTask, DevTaskInput, DevTaskPatch,
   Event, EventInput, EventPatch, Inspiration, InspirationBoard, InspirationInput, InspirationPatch,
   LearnItem, LearnItemInput, LearnItemPatch,
@@ -148,6 +149,18 @@ interface LifeosApi {
     listMetrics(from?: string, to?: string): Promise<BodyMetric[]>
     upsertMetric(input: BodyMetricInput): Promise<BodyMetric>
     removeMetric(id: number): Promise<void>
+  }
+  cycle: {
+    list(): Promise<FitnessCycle[]>
+    /** 当前生效周期；没有则 null（界面必须提示新建，不许套默认值） */
+    active(today: string): Promise<FitnessCycle | null>
+    create(input: FitnessCycleInput): Promise<FitnessCycle>
+    update(id: number, patch: FitnessCyclePatch): Promise<FitnessCycle>
+    remove(id: number): Promise<void>
+    listChecks(cycleId: number): Promise<FitnessCycleCheck[]>
+    /** 同一 (周次, 项目) 二次写入是覆盖 */
+    saveCheck(cycleId: number, input: CycleCheckInput): Promise<FitnessCycleCheck>
+    removeCheck(id: number): Promise<void>
   }
   diet: {
     listMeals(from?: string, to?: string): Promise<Meal[]>
