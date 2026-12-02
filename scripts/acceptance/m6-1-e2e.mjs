@@ -150,9 +150,12 @@ const a3 = await evaluate(`(() => {
 check('A3 周五升技术训练 → 立即标红 150% > 130%',
   a3.over === true && a3.text.includes('150'),
   a3.text.replace(/\\n/g, ' | '))
-check('A3b 破线时给出唯一允许的降级（赛前唤醒/上肢/轻松跑/休息）',
+check('A3b 破线时给出允许的降级（赛前唤醒/上肢/轻松跑/休息）',
   a3.text.includes('赛前唤醒'),
   a3.text.replace(/\\n/g, ' | '))
+check('A3c 破线时不显示缺口数字（合规之前不该给出行动依据）',
+  a3.deficit === null,
+  JSON.stringify({ deficit: a3.deficit }))
 await shot('m6-03-load-violation')
 
 // 改回赛前唤醒，恢复合规
@@ -171,10 +174,10 @@ check('A3c 改回赛前唤醒 → 红标消失、缺口回到 1890',
 const a4 = await evaluate(`(() => ({
   todayType: window.__attr('[data-today-day-type]', 'data-today-day-type'),
   logged: !!document.querySelector('[data-workout-logged]'),
-  hint: document.body.innerText.includes('按计划')
+  assumed: document.querySelector('[data-day-type-assumed]')?.innerText ?? null
 }))()`)
-check('A4 今天未打卡 → 今日类型标为「按计划/未记录」，不显示已打卡',
-  a4.logged === false && (a4.todayType !== null),
+check('A4 今天未打卡 → 类型标「按计划，尚未打卡」，不显示已打卡',
+  a4.logged === false && a4.assumed !== null && a4.assumed.includes('尚未打卡'),
   JSON.stringify(a4))
 
 // 用 10 天前的日期造一条「有 plan 无 log」的数据点，验证 unknown 不当作 0%
@@ -217,6 +220,9 @@ const a5b = await evaluate(`(() => {
 check('A5 摄入对照目标：显示已摄入与差值，并注明目标来自今日类型',
   Number(a5b.total) === 722 && a5b.gap !== null && a5b.src.includes('今日类型'),
   JSON.stringify(a5b))
+check('A5c 来源注记不得谎称「尚未打卡」（打卡未记类型时）',
+  !a5b.src.includes('尚未打卡'),
+  a5b.src)
 check('A5b 蛋白不足单独提示（722 kcal 远低于目标）',
   a5b.proteinWarn === true,
   JSON.stringify(a5b))
@@ -236,8 +242,8 @@ const a6 = await evaluate(`(() => ({
   mean: window.__attr('[data-week-mean]', 'data-week-mean'),
   text: document.querySelector('[data-week-mean]')?.innerText ?? ''
 }))()`)
-check('A6 只记 3 天体重 → 显示采样数 n/7，不显示 7 日均值',
-  (a6.text.includes('/7') && (a6.samples === '3/7' || a6.samples.startsWith('3'))),
+check('A6 只记 3 天体重 → 显示采样数 3/7，不显示 7 日均值',
+  a6.text.includes('3/7') && a6.samples === '3',
   JSON.stringify(a6))
 await shot('m6-06-weight-samples')
 

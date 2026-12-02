@@ -60,7 +60,7 @@ export function NutritionPanel({ date, meals, dayType, source = 'none' }: Nutrit
 
       <div className="text-[9px] text-[var(--muted)] mb-3" data-nutrition-target-source>
         {dayType
-          ? `目标由今日类型决定：${DAY_TYPE_LABELS[dayType]}${source === 'plan' ? '（按计划，尚未打卡）' : source === 'log' ? '（已打卡）' : ''}`
+          ? `目标由今日类型决定：${DAY_TYPE_LABELS[dayType]}${source === 'plan' ? '（按计划兜底）' : source === 'log' ? '（已打卡）' : ''}`
           : '今天还没标注练什么——去「个人训练助手」标一下类型，这里才有目标'}
       </div>
 

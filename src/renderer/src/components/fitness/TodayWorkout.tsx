@@ -85,7 +85,9 @@ export function TodayWorkout({ plan }: { plan: WorkoutPlan | null }): JSX.Elemen
           {effectiveType ? DAY_TYPE_LABELS[effectiveType] : '未标注'}
         </span>
         {loggedType === null && plannedType !== null && (
-          <span className="text-[9px] text-[var(--muted)]">（按计划，尚未打卡）</span>
+          <span className="text-[9px] text-[var(--muted)]" data-day-type-assumed="true">
+            {existing ? '（按计划，打卡未记类型）' : '（按计划，尚未打卡）'}
+          </span>
         )}
         {target && (
           <span data-today-target={target.kcal} className="text-[9px] text-[var(--muted)]">

@@ -87,7 +87,8 @@ export function CycleBar({
           </>
         )}
 
-        {deficit && (
+        {/* 计划违规时不显示缺口：合规之前这个数字不该被拿来当行动依据 */}
+        {deficit && overCount === 0 && (
           <span data-cycle-deficit={deficit.kcal} className="text-[10px] ml-auto">
             本周缺口 <b>{fmtKcal(deficit.kcal)}</b> kcal
             <span className="text-[var(--muted)]">
