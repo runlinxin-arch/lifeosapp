@@ -263,7 +263,9 @@ describe('健身模块迁移 v6', () => {
   it('新库含三张健身表', () => {
     const db = openDb(dbFile)
     expect(version(db)).toBe(LATEST_VERSION)
-    expect(columns(db, 'workout_plans')).toEqual(['id', 'name', 'schedule', 'created_at', 'updated_at'])
+    expect(columns(db, 'workout_plans')).toEqual([
+      'id', 'name', 'schedule', 'created_at', 'updated_at', 'day_types'
+    ])
     expect(columns(db, 'workout_logs')).toContain('plan_id')
     expect(columns(db, 'workout_logs')).toContain('content')
     expect(columns(db, 'body_metrics')).toContain('weight')
@@ -315,6 +317,100 @@ describe('健身模块迁移 v6', () => {
     const pid = (db.prepare('SELECT id FROM workout_plans').get() as { id: number }).id
     db.prepare("INSERT INTO workout_logs (plan_id, date) VALUES (?, '2026-10-09')").run(pid)
     expect(db.prepare('SELECT content FROM workout_logs').get()).toEqual({ content: '[]' })
+    db.close()
+  })
+})
+
+describe('M6 健身迭代迁移 v10', () => {
+  it('新库含三处新列与两张周期表', () => {
+    const db = openDb(dbFile)
+    expect(version(db)).toBe(LATEST_VERSION)
+    expect(LATEST_VERSION).toBe(10)
+    expect(columns(db, 'workout_plans')).toContain('day_types')
+    expect(columns(db, 'workout_logs')).toContain('day_type')
+    expect(columns(db, 'workout_logs')).toContain('flags')
+    expect(columns(db, 'body_metrics')).toContain('waist_cm')
+    expect(columns(db, 'body_metrics')).toContain('jump_cm')
+    expect(columns(db, 'body_metrics')).toContain('knee_signal')
+    expect(columns(db, 'fitness_cycles')).toContain('goal_body_fat')
+    expect(columns(db, 'fitness_cycle_checks')).toContain('week_no')
+    db.close()
+  })
+
+  it('新列默认值：day_types={}、flags=[]、day_type 为 NULL（未记录不等于休息）', () => {
+    const db = openDb(dbFile)
+    db.prepare("INSERT INTO workout_plans (name) VALUES ('P')").run()
+    expect(db.prepare('SELECT day_types FROM workout_plans').get()).toEqual({ day_types: '{}' })
+
+    const pid = (db.prepare('SELECT id FROM workout_plans').get() as { id: number }).id
+    db.prepare("INSERT INTO workout_logs (plan_id, date) VALUES (?, '2026-11-16')").run(pid)
+    expect(db.prepare('SELECT day_type, flags FROM workout_logs').get())
+      .toEqual({ day_type: null, flags: '[]' })
+    db.close()
+  })
+
+  it('v9 老库升 v10：四张既有表数据不丢，新列为空', () => {
+    const raw = openDb(dbFile)
+    // 造一个「v9 但还没有 v10 列」的库：删掉 v10 的两张表和六列
+    raw.exec('DROP TABLE fitness_cycle_checks')
+    raw.exec('DROP TABLE fitness_cycles')
+    raw.exec('DROP INDEX IF EXISTS idx_cycle_checks')
+    raw.exec('ALTER TABLE workout_plans DROP COLUMN day_types')
+    raw.exec('ALTER TABLE workout_logs DROP COLUMN day_type')
+    raw.exec('ALTER TABLE workout_logs DROP COLUMN flags')
+    raw.exec('ALTER TABLE body_metrics DROP COLUMN waist_cm')
+    raw.exec('ALTER TABLE body_metrics DROP COLUMN jump_cm')
+    raw.exec('ALTER TABLE body_metrics DROP COLUMN knee_signal')
+    raw.exec('PRAGMA user_version = 9')
+
+    raw.prepare("INSERT INTO workout_plans (name, schedule) VALUES ('老计划', '{\"1\":\"胸\"}')").run()
+    const pid = (raw.prepare('SELECT id FROM workout_plans').get() as { id: number }).id
+    raw.prepare("INSERT INTO workout_logs (plan_id, date, content) VALUES (?, '2026-11-10', '[{\"name\":\"卧推\",\"weight\":60,\"sets\":3,\"reps\":8}]')").run(pid)
+    raw.prepare("INSERT INTO body_metrics (date, weight, body_fat) VALUES ('2026-11-10', 65, 15)").run()
+    raw.close()
+
+    const db = openDb(dbFile)
+    expect(version(db)).toBe(10)
+    // 老数据完整
+    expect(db.prepare('SELECT name, schedule FROM workout_plans').get())
+      .toEqual({ name: '老计划', schedule: '{"1":"胸"}' })
+    expect(db.prepare('SELECT COUNT(*) c FROM workout_logs').get()).toEqual({ c: 1 })
+    expect(db.prepare('SELECT weight, body_fat FROM body_metrics').get()).toEqual({ weight: 65, body_fat: 15 })
+    // 新列默认值正确：老库升级后全部是「未标注」
+    expect(db.prepare('SELECT day_types FROM workout_plans').get()).toEqual({ day_types: '{}' })
+    expect(db.prepare('SELECT day_type, flags FROM workout_logs').get()).toEqual({ day_type: null, flags: '[]' })
+    expect(db.prepare('SELECT waist_cm, jump_cm, knee_signal FROM body_metrics').get())
+      .toEqual({ waist_cm: null, jump_cm: null, knee_signal: null })
+    db.close()
+  })
+
+  it('检查点 (cycle_id, week_no, kind) 唯一，删除周期级联删检查点', () => {
+    const db = openDb(dbFile)
+    db.prepare("INSERT INTO fitness_cycles (name, start_date, end_date) VALUES ('周期01', '2026-11-16', '2027-01-18')").run()
+    const cid = (db.prepare('SELECT id FROM fitness_cycles').get() as { id: number }).id
+    db.prepare("INSERT INTO fitness_cycle_checks (cycle_id, week_no, kind, value) VALUES (?, 1, 'waist', 80)").run(cid)
+    expect(() =>
+      db.prepare("INSERT INTO fitness_cycle_checks (cycle_id, week_no, kind, value) VALUES (?, 1, 'waist', 81)").run(cid)
+    ).toThrow()
+
+    db.prepare('DELETE FROM fitness_cycles WHERE id = ?').run(cid)
+    expect(db.prepare('SELECT COUNT(*) c FROM fitness_cycle_checks').get()).toEqual({ c: 0 })
+    db.close()
+  })
+
+  it('周期状态与检查点项目受 CHECK 约束', () => {
+    const db = openDb(dbFile)
+    expect(() =>
+      db.prepare("INSERT INTO fitness_cycles (name, start_date, end_date, status) VALUES ('x', '2026-11-16', '2027-01-18', 'archived')").run()
+    ).toThrow()
+    db.prepare("INSERT INTO fitness_cycles (name, start_date, end_date) VALUES ('x', '2026-11-16', '2027-01-18')").run()
+    const cid = (db.prepare('SELECT id FROM fitness_cycles').get() as { id: number }).id
+    expect(() =>
+      db.prepare("INSERT INTO fitness_cycle_checks (cycle_id, week_no, kind) VALUES (?, 1, 'bench')").run(cid)
+    ).toThrow()
+    expect(() =>
+      db.prepare("INSERT INTO fitness_cycle_checks (cycle_id, week_no, kind) VALUES (?, 0, 'waist')").run(cid)
+    ).toThrow()
     db.close()
   })
 })

@@ -194,3 +194,88 @@ describe('身体数据', () => {
     expect(listMetrics(db)).toHaveLength(0)
   })
 })
+
+// ---------- M6 ----------
+
+describe('日类型（M6）', () => {
+  it('计划写入 day_types 后读回是对象而非字符串', () => {
+    const p = createPlan(db, { name: '默认周', dayTypes: { '1': 'upper', '6': 'full_court' } })
+    expect(p.day_types).toEqual({ '1': 'upper', '6': 'full_court' })
+    expect(getPlan(db, p.id)!.day_types).toEqual({ '1': 'upper', '6': 'full_court' })
+  })
+
+  it('老计划没有 day_types 时是空对象（未标注，不猜）', () => {
+    const p = createPlan(db, { name: '老计划', schedule: { '1': '胸' } })
+    expect(p.day_types).toEqual({})
+    expect(p.schedule).toEqual({ '1': '胸' })
+  })
+
+  it('只改 schedule 不会清掉 day_types', () => {
+    const p = createPlan(db, { name: 'P', dayTypes: { '3': 'lower_strength' } })
+    const updated = updatePlan(db, p.id, { schedule: { '3': '下肢' } })
+    expect(updated.day_types).toEqual({ '3': 'lower_strength' })
+    expect(updated.schedule).toEqual({ '3': '下肢' })
+  })
+
+  it('非法日类型值在写入时被丢弃', () => {
+    const p = createPlan(db, { name: 'P', dayTypes: { '1': 'upper', '8': 'tech' } as never })
+    expect(p.day_types).toEqual({ '1': 'upper' })
+  })
+
+  it('打卡写入 day_type，不传时为 null（未记录 ≠ 休息）', () => {
+    const logged = createLog(db, { date: '2026-11-16', dayType: 'tech' })
+    expect(logged.day_type).toBe('tech')
+    const silent = createLog(db, { date: '2026-11-17' })
+    expect(silent.day_type).toBeNull()
+    expect(silent.flags).toEqual([])
+  })
+
+  it('打卡写入 flags，非法项被丢弃', () => {
+    const l = createLog(db, { date: '2026-11-16', dayType: 'full_court', flags: ['late_drop', 'bench_ok'] as never })
+    expect(l.flags).toEqual(['late_drop'])
+  })
+
+  it('updateLog 显式传 dayType:null 表示清回未记录', () => {
+    const l = createLog(db, { date: '2026-11-16', dayType: 'tech' })
+    expect(updateLog(db, l.id, { dayType: null }).day_type).toBeNull()
+  })
+
+  it('updateLog 不传 dayType / flags 时保持原值', () => {
+    const l = createLog(db, { date: '2026-11-16', dayType: 'tech', flags: ['late_drop'] })
+    const updated = updateLog(db, l.id, { content: [item('变向')] })
+    expect(updated.day_type).toBe('tech')
+    expect(updated.flags).toEqual(['late_drop'])
+  })
+})
+
+describe('身体数据新字段（M6）', () => {
+  it('腰围 / 弹跳 / 膝信号可写入读回', () => {
+    const m = upsertMetric(db, {
+      date: '2026-11-16', weight: 65, waistCm: 79.5, jumpCm: 48, kneeSignal: 'mild'
+    })
+    expect(m).toMatchObject({ waist_cm: 79.5, jump_cm: 48, knee_signal: 'mild' })
+    expect(listMetrics(db)[0]).toMatchObject({ waist_cm: 79.5, jump_cm: 48, knee_signal: 'mild' })
+  })
+
+  it('三个新字段可不填，读回为 null', () => {
+    const m = upsertMetric(db, { date: '2026-11-16', weight: 65 })
+    expect(m.waist_cm).toBeNull()
+    expect(m.jump_cm).toBeNull()
+    expect(m.knee_signal).toBeNull()
+  })
+
+  it('只记体重不会把已有的腰围抹掉为零，但同日覆盖遵循显式入参', () => {
+    upsertMetric(db, { date: '2026-11-16', weight: 65, waistCm: 79.5, jumpCm: 48 })
+    const m = upsertMetric(db, { date: '2026-11-16', weight: 64.8 })
+    expect(m.weight).toBe(64.8)
+    // 同日整行覆盖：没传的字段回 null（界面每次提交都要带全量）
+    expect(m.waist_cm).toBeNull()
+  })
+
+  it('腰围 / 弹跳范围校验，非法膝信号被拒绝为 null', () => {
+    expect(() => upsertMetric(db, { date: '2026-11-16', weight: 65, waistCm: 0 })).toThrow('腰围')
+    expect(() => upsertMetric(db, { date: '2026-11-16', weight: 65, jumpCm: 999 })).toThrow('弹跳')
+    const m = upsertMetric(db, { date: '2026-11-16', weight: 65, kneeSignal: 'bad' as never })
+    expect(m.knee_signal).toBeNull()
+  })
+})

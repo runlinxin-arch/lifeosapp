@@ -332,6 +332,47 @@ export const MIGRATIONS: Migration[] = [
         DROP TABLE IF EXISTS media;
       `)
     }
+  },
+  {
+    // v10 —— M6：计划/打卡升为「日类型」，身体数据补可测字段，新增 9 周周期与检查点
+    version: 10,
+    up: (db) => {
+      // 计划：星期 → 日类型。默认 '{}' 表示全部「未标注」，不猜
+      addColumnIfMissing(db, 'workout_plans', 'day_types', "TEXT NOT NULL DEFAULT '{}'")
+      // 打卡：实际日类型（NULL = 未记录，不等于休息）+ 表现位
+      addColumnIfMissing(db, 'workout_logs', 'day_type', 'TEXT')
+      addColumnIfMissing(db, 'workout_logs', 'flags', "TEXT NOT NULL DEFAULT '[]'")
+      // 身体数据：体脂 ±3% 不可判，补腰围/弹跳/膝信号三个可测字段
+      addColumnIfMissing(db, 'body_metrics', 'waist_cm', 'REAL')
+      addColumnIfMissing(db, 'body_metrics', 'jump_cm', 'REAL')
+      addColumnIfMissing(db, 'body_metrics', 'knee_signal', 'TEXT')
+
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS fitness_cycles (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          start_date TEXT NOT NULL,
+          end_date TEXT NOT NULL,
+          start_weight REAL,
+          goal_body_fat REAL,
+          status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','paused','done')),
+          created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+        );
+
+        CREATE TABLE IF NOT EXISTS fitness_cycle_checks (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          cycle_id INTEGER NOT NULL REFERENCES fitness_cycles(id) ON DELETE CASCADE,
+          week_no INTEGER NOT NULL CHECK (week_no >= 1),
+          kind TEXT NOT NULL CHECK (kind IN ('waist','weight','jump','squat','body_fat','note')),
+          value REAL,
+          note TEXT,
+          checked_at TEXT,
+          UNIQUE(cycle_id, week_no, kind)
+        );
+        CREATE INDEX IF NOT EXISTS idx_cycle_checks ON fitness_cycle_checks(cycle_id, week_no);
+      `)
+    }
   }
 ]
 
